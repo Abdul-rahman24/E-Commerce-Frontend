@@ -1,16 +1,49 @@
-# React + Vite
+# E-Commerce Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A modern, scalable, and responsive **Single Page Application (SPA)** built using **React**, **Vite**, and **Tailwind CSS**. This frontend integrates with a serverless AWS backend to provide a complete e-commerce experience, including product browsing, shopping cart management, secure checkout, order tracking, and an administrator portal.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+### Customer Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Browse products
+- Search products
+- Filter by category
+- Shopping cart
+- Secure checkout
+- Order confirmation
+- View order history
+- Responsive UI
 
-## Expanding the Oxlint configuration
+### Administrator Features
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- Secure Admin Portal
+- Add new products
+- Update product inventory
+- Edit product details
+- Image upload validation
+- Inventory management
+
+---
+
+# Tech Stack
+
+| Technology | Purpose |
+|------------|---------|
+| React 18 | Component-based UI |
+| Vite | Development & Build Tool |
+| Tailwind CSS | Styling |
+| JavaScript (ES6+) | Frontend Logic |
+| Amazon Cognito | Authentication |
+| REST API | Backend Communication |
+| Amazon S3 | Static Website Hosting |
+| Amazon CloudFront | Global CDN |
+| AWS API Gateway | API Gateway |
+| AWS Lambda | Serverless Backend |
+| DynamoDB | Database |
+
+---
+
+# Architecture
