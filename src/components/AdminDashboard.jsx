@@ -1,34 +1,39 @@
 // src/components/AdminDashboard.jsx
 import React, { useState, useEffect } from 'react';
-import { fetchProducts, createProduct, updateProduct } from '../services/api';
+import { fetchProducts, createProduct, updateProduct, deleteProduct, syncInventoryStock } from '../services/api';
 
 const AdminDashboard = ({ onBackToStore }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [notification, setNotification] = useState({ type: '', message: '' });
-
-  // Inventory Editing & Image Upload State
+  const [notice, setNotice] = useState({ type: '', text: '' });
   const [editingId, setEditingId] = useState(null);
-  const [imagePreview, setImagePreview] = useState('');
-  const [formState, setFormState] = useState({
+
+  const initialForm = {
     name: '',
-    sku: '',
     price: '',
+    stock: '',
     brand: 'IDP Originals',
     category: 'Electronics',
-    stock: '25',
-    description: '',
-    image_url: ''
-  });
+    sku: '',
+    image_url: '',
+    description: ''
+  };
+  const [formState, setFormState] = useState(initialForm);
+
+  const showNotice = (type, text) => {
+    setNotice({ type, text });
+    setTimeout(() => setNotice({ type: '', text: '' }), 5000);
+  };
 
   const loadCatalogData = async () => {
     setLoading(true);
     try {
-      const prodData = await fetchProducts();
-      setProducts(prodData?.data || prodData?.products || (Array.isArray(prodData) ? prodData : []));
+      const res = await fetchProducts();
+      const arr = res?.data || res?.products || (Array.isArray(res) ? res : []);
+      setProducts(arr);
     } catch (err) {
-      showNotice('error', 'Failed to synchronize catalog with AWS DynamoDB.');
+      showNotice('error', 'Failed to synchronize with store database.');
     } finally {
       setLoading(false);
     }
@@ -38,333 +43,327 @@ const AdminDashboard = ({ onBackToStore }) => {
     loadCatalogData();
   }, []);
 
-  const showNotice = (type, message) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification({ type: '', message: '' }), 4000);
+  const extractRealStock = (p) => {
+    if (!p) return 0;
+    return Math.round(Number(
+      p.availableQuantity ?? 
+      p.available_quantity ?? 
+      p.attributes?.availableQuantity ?? 
+      p.attributes?.stock ?? 
+      p.stock ?? 
+      p.quantity ?? 
+      0
+    ));
   };
 
-  // 💡 250 KB SAFEGUARD: Protects DynamoDB 400KB item limit!
-  const handleImageFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 250000) { 
-        showNotice('error', '⚠️ Image too large! Please select a photo under 250 KB, or paste a direct web URL.');
-        e.target.value = '';
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-        setFormState((prev) => ({ ...prev, image_url: reader.result }));
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleEditClick = (product) => {
+    const id = product.product_id || product.productId || product.id;
+    setEditingId(id);
+    setFormState({
+      name: product.name || '',
+      price: product.price || '',
+      stock: extractRealStock(product),
+      brand: product.brand || product.attributes?.brand || 'IDP Originals',
+      category: product.category || 'Electronics',
+      sku: product.sku || '',
+      image_url: (product.images && product.images[0]) || product.image_url || '',
+      description: product.description || product.attributes?.specs || ''
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setFormState(initialForm);
   };
 
   const handleSaveProduct = async (e) => {
     e.preventDefault();
-    if (!formState.name || !formState.price || !formState.brand) {
-      showNotice('error', 'Product Name, Price, and Brand are mandatory fields.');
-      return;
-    }
-
     setActionLoading(true);
     try {
+      const targetSku = formState.sku || `SKU-${Date.now().toString().slice(-6)}`;
+      const numStock = Math.round(Number(formState.stock || 0));
+
       if (editingId) {
-        const res = await updateProduct(editingId, formState);
+        const originalProduct = products.find(p => (p.product_id || p.productId || p.id) === editingId);
+        const originalStock = extractRealStock(originalProduct);
+        const stockDelta = numStock - originalStock; 
+
+        const res = await updateProduct(editingId, {
+          ...formState,
+          sku: targetSku,
+          category: formState.category,
+          attributes: { stock: numStock, brand: formState.brand }
+        });
         if (res && res.error) throw new Error(res.error);
-        showNotice('success', `💾 Successfully restocked and updated "${formState.name}"!`);
+        
+        if (stockDelta !== 0) {
+          const invRes = await syncInventoryStock(editingId, stockDelta);
+          if (invRes && invRes.error) throw new Error(`Inventory API failed: ${invRes.error}`);
+        }
+        
+        showNotice('success', `💾 Updated "${formState.name}". Inventory adjusted by ${stockDelta > 0 ? `+${stockDelta}` : stockDelta}.`);
+        setEditingId(null);
       } else {
-        const res = await createProduct(formState);
+        const res = await createProduct({
+          ...formState,
+          sku: targetSku,
+          stock: numStock
+        });
         if (res && res.error) throw new Error(res.error);
-        showNotice('success', `🎉 Published "${formState.name}" to DynamoDB catalog!`);
+        showNotice('success', `🚀 Published "${formState.name}" to store catalog.`);
       }
 
-      handleResetForm();
+      setFormState(initialForm);
       await loadCatalogData();
     } catch (err) {
-      showNotice('error', err.message || 'Failed to save product to cloud.');
+      showNotice('error', err.message || 'Operation failed.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleStartEdit = (prod) => {
-    const id = prod.product_id || prod.productId || prod.id;
-    const stockVal = prod.attributes?.stock ?? (prod.available_quantity ?? (prod.stock ?? 10));
-    const imgVal = prod.images && prod.images.length > 0 ? prod.images[0] : (prod.image_url || '');
-
-    setEditingId(id);
-    setImagePreview(imgVal);
-    setFormState({
-      name: prod.name || '',
-      sku: prod.sku || `SKU-${id.slice(0, 6)}`,
-      price: prod.price || '',
-      brand: prod.brand || 'IDP Originals',
-      category: prod.category || 'Electronics',
-      stock: String(stockVal),
-      description: prod.description || '',
-      image_url: imgVal
-    });
-    showNotice('success', `✏️ Editing Mode: Updating SKU "${prod.name}"`);
+  const handleDelete = async (productId, name) => {
+    if (!window.confirm(`Permanently delete "${name}" from store catalog?`)) return;
+    setActionLoading(true);
+    try {
+      const res = await deleteProduct(productId);
+      if (res && res.error) throw new Error(res.error);
+      showNotice('success', `🗑️ Permanently removed "${name}".`);
+      await loadCatalogData();
+    } catch (err) {
+      showNotice('error', err.message || 'Delete failed.');
+    } finally {
+      setActionLoading(false);
+    }
   };
-
-  const handleResetForm = () => {
-    setEditingId(null);
-    setImagePreview('');
-    setFormState({ name: '', sku: '', price: '', brand: 'IDP Originals', category: 'Electronics', stock: '25', description: '', image_url: '' });
-  };
-
-  const totalStockCount = products.reduce((sum, p) => sum + Number(p.attributes?.stock ?? (p.available_quantity ?? (p.stock ?? 0))), 0);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col justify-center items-center min-h-[60vh] space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-        <p className="text-sm font-semibold text-gray-500 animate-pulse">Synchronizing Catalog with AWS DynamoDB...</p>
-      </div>
-    );
-  }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-200 pb-6 mb-8 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-slate-900 text-indigo-400 text-xs font-extrabold px-2.5 py-1 rounded-md uppercase tracking-wider">
-              AWS Catalog Manager
-            </span>
-            <span className="h-2 w-2 rounded-full bg-green-500 animate-ping"></span>
-          </div>
-          <h1 className="text-3xl font-extrabold text-gray-900 mt-2">Product & Inventory Portal</h1>
+    <div className="bg-slate-900 min-h-screen text-gray-100 pb-20 font-sans">
+      {/* Admin Header */}
+      <div className="bg-slate-800 border-b border-slate-700 px-6 py-4 sticky top-0 z-40 flex justify-between items-center shadow-lg">
+        <div className="flex items-center gap-3">
+          <span className="bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-black text-xs uppercase tracking-widest">
+            Store Catalog Manager
+          </span>
+          <h1 className="text-xl font-black text-white">Product & Inventory Portal</h1>
         </div>
-        <div className="flex items-center space-x-3">
-          <button onClick={loadCatalogData} className="p-2 text-gray-500 hover:text-indigo-600 border border-gray-200 rounded-lg hover:bg-gray-50 text-xs font-bold flex items-center gap-1">
-            🔄 Refresh Catalog
+        <div className="flex items-center gap-3">
+          <button
+            onClick={loadCatalogData}
+            disabled={loading}
+            className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 border border-slate-600"
+          >
+            <span>🔄 Refresh Stock</span>
           </button>
-          <button onClick={onBackToStore} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all">
-            ← Exit to Storefront
+          <button
+            onClick={onBackToStore}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md shadow-indigo-600/20"
+          >
+            ← Exit to Store
           </button>
         </div>
       </div>
 
-      {notification.message && (
-        <div className={`mb-6 p-4 rounded-lg text-sm font-semibold flex items-center justify-between shadow-sm animate-fadeIn ${
-          notification.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-800 border border-green-200'
-        }`}>
-          <span>{notification.message}</span>
-          <button onClick={() => setNotification({ type: '', message: '' })} className="font-bold ml-4">✕</button>
-        </div>
-      )}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        {notice.text && (
+          <div className={`mb-6 p-4 rounded-2xl text-xs font-bold flex items-center justify-between border shadow-lg animate-fadeIn ${
+            notice.type === 'error' ? 'bg-red-950/80 border-red-500/50 text-red-200' : 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200'
+          }`}>
+            <span>{notice.text}</span>
+            <button onClick={() => setNotice({ type: '', text: '' })} className="text-lg">×</button>
+          </div>
+        )}
 
-      {/* Mini Stats Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex justify-between items-center">
-          <div>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Catalog SKUs</span>
-            <p className="text-2xl font-extrabold text-gray-900 mt-0.5">{products.length} <span className="text-xs font-normal text-gray-500">items indexed</span></p>
-          </div>
-          <div className="text-3xl">📦</div>
-        </div>
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex justify-between items-center">
-          <div>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Warehouse Stock Count</span>
-            <p className="text-2xl font-extrabold text-indigo-600 mt-0.5">{totalStockCount} <span className="text-xs font-normal text-gray-500">units available</span></p>
-          </div>
-          <div className="text-3xl">🏬</div>
-        </div>
-      </div>
-
-      {/* Main Grid: Form Left, Inventory Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Create / Edit Form */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-xl border border-gray-200 shadow-sm self-start">
-          <div className="flex justify-between items-center mb-1">
-            <h3 className="font-extrabold text-gray-900">{editingId ? '✏️ Modify SKU Inventory' : '➕ Publish New SKU'}</h3>
-            {editingId && (
-              <button type="button" onClick={handleResetForm} className="text-xs text-red-600 hover:text-red-800 font-bold">
-                ✕ Cancel Edit
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-gray-500 mb-6">{editingId ? `Updating stock & details for ID: ${editingId.slice(0, 8)}...` : 'Create a new product document in AWS DynamoDB.'}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
-          <form onSubmit={handleSaveProduct} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Product Name *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g., Bose Noise Cancelling Headphones"
-                value={formState.name}
-                onChange={(e) => setFormState({ ...formState, name: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-              />
-            </div>
+          {/* Left Column: Form */}
+          <div className="lg:col-span-5 bg-slate-800 p-6 rounded-3xl border border-slate-700/80 shadow-xl h-fit sticky top-24">
+            <h2 className="text-base font-black text-white mb-6 flex items-center justify-between">
+              <span>{editingId ? '✏️ Edit Item & Adjust Stock' : '➕ Publish New Product'}</span>
+              {editingId && (
+                <button onClick={handleCancelEdit} className="text-xs text-amber-400 hover:underline font-bold">
+                  Cancel Edit
+                </button>
+              )}
+            </h2>
 
-            <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSaveProduct} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Brand Name *</label>
+                <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Product Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Sony, Apple, IDP"
-                  value={formState.brand}
-                  onChange={(e) => setFormState({ ...formState, brand: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+                  value={formState.name}
+                  onChange={(e) => setFormState({ ...formState, name: e.target.value })}
+                  placeholder="e.g., Premium Wireless Headphones"
+                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Category *</label>
-                <select
-                  value={formState.category}
-                  onChange={(e) => setFormState({ ...formState, category: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-                >
-                  <option value="Electronics">💻 Electronics</option>
-                  <option value="Travel">🎒 Travel</option>
-                  <option value="Home">☕ Home</option>
-                  <option value="Fashion">👕 Fashion</option>
-                </select>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Price ($) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder="299.99"
-                  value={formState.price}
-                  onChange={(e) => setFormState({ ...formState, price: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Stock Quantity</label>
-                <input
-                  type="number"
-                  value={formState.stock}
-                  onChange={(e) => setFormState({ ...formState, stock: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">SKU Code</label>
-              <input
-                type="text"
-                disabled={!!editingId}
-                placeholder="Auto-generated if blank"
-                value={formState.sku}
-                onChange={(e) => setFormState({ ...formState, sku: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none disabled:bg-gray-200"
-              />
-            </div>
-
-            {/* IMAGE UPLOAD SECTION (< 250KB SAFEGUARD) */}
-            <div className="bg-gray-50 p-3 rounded-lg border border-dashed border-gray-300 space-y-2">
-              <label className="block text-xs font-bold text-gray-700 uppercase">Product Image Upload (Max 250KB) 🖼️</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageFileChange}
-                  className="block w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-                />
-                {imagePreview && (
-                  <img src={imagePreview} alt="Preview" className="h-10 w-10 object-cover rounded border border-gray-300 shadow-sm flex-shrink-0" />
-                )}
-              </div>
-              <input
-                type="text"
-                placeholder="Or paste direct web image URL here..."
-                value={formState.image_url}
-                onChange={(e) => { setFormState({ ...formState, image_url: e.target.value }); setImagePreview(e.target.value); }}
-                className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded text-xs text-gray-600 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Description *</label>
-              <textarea
-                rows="3"
-                required
-                placeholder="Enter detailed specifications..."
-                value={formState.description}
-                onChange={(e) => setFormState({ ...formState, description: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-              ></textarea>
-            </div>
-
-            <button
-              type="submit"
-              disabled={actionLoading}
-              className={`w-full py-3 font-bold text-sm rounded-lg shadow-md transition-all disabled:opacity-50 flex justify-center items-center mt-2 ${
-                editingId ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-              }`}
-            >
-              {actionLoading ? 'Synchronizing with DynamoDB...' : (editingId ? '💾 Save SKU Changes' : 'Publish Product to Catalog 🚀')}
-            </button>
-          </form>
-        </div>
-
-        {/* Live Inventory List */}
-        <div className="lg:col-span-7 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden self-start">
-          <div className="p-6 border-b border-gray-200 flex justify-between items-center">
-            <div>
-              <h3 className="font-extrabold text-gray-900">Live Inventory Database</h3>
-              <p className="text-xs text-gray-500">Click "✏️ Edit" to restock inventory or update pricing</p>
-            </div>
-            <span className="text-xs bg-gray-100 px-2.5 py-1 rounded font-bold text-gray-600">{products.length} SKUs</span>
-          </div>
-          <div className="max-h-[650px] overflow-y-auto divide-y divide-gray-100">
-            {products.map((p, i) => {
-              const stockVal = p.attributes?.stock ?? (p.available_quantity ?? (p.stock ?? 0));
-              const id = p.product_id || p.productId || p.id || `item-${i}`;
-              const isBeingEdited = editingId === id;
-
-              return (
-                <div key={i} className={`p-4 flex items-center justify-between transition-colors ${isBeingEdited ? 'bg-amber-50/80 border-l-4 border-amber-500' : 'hover:bg-gray-50'}`}>
-                  <div className="flex items-center space-x-3">
-                    {p.images && p.images[0] ? (
-                      <img src={p.images[0]} alt="" className="h-12 w-12 object-cover rounded border border-gray-200" />
-                    ) : (
-                      <div className="h-12 w-12 bg-gray-100 rounded flex items-center justify-center text-[10px] font-bold text-gray-400">IMG</div>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">{p.category || 'General'}</span>
-                        <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded">{p.brand || 'IDP'}</span>
-                      </div>
-                      <h4 className="font-bold text-gray-900 text-sm mt-0.5">{p.name}</h4>
-                      <span className="text-[10px] font-mono text-gray-400">SKU: {p.sku || 'N/A'}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-4">
-                    <div className="text-right">
-                      <span className="block font-extrabold text-gray-900 text-sm">${Number(p.price || 0).toFixed(2)}</span>
-                      <span className={`text-xs font-semibold ${stockVal <= 5 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>
-                        {stockVal} units left
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => handleStartEdit(p)}
-                      className={`px-3 py-1.5 rounded text-xs font-bold transition-all shadow-sm ${
-                        isBeingEdited ? 'bg-amber-600 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                      }`}
-                    >
-                      {isBeingEdited ? 'Editing...' : '✏️ Edit SKU'}
-                    </button>
-                  </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Price ($) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={formState.price}
+                    onChange={(e) => setFormState({ ...formState, price: e.target.value })}
+                    placeholder="99.99"
+                    className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
+                  />
                 </div>
-              );
-            })}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Available Inventory 📦</label>
+                  <input
+                    type="number"
+                    required
+                    value={formState.stock}
+                    onChange={(e) => setFormState({ ...formState, stock: e.target.value })}
+                    placeholder="50"
+                    className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-bold text-amber-400"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Brand *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formState.brand}
+                    onChange={(e) => setFormState({ ...formState, brand: e.target.value })}
+                    className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Category *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formState.category}
+                    onChange={(e) => setFormState({ ...formState, category: e.target.value })}
+                    placeholder="Electronics"
+                    className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Image Upload / URL</label>
+                <input
+                  type="text"
+                  value={formState.image_url}
+                  onChange={(e) => setFormState({ ...formState, image_url: e.target.value })}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-mono text-[11px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Description *</label>
+                <textarea
+                  rows="3"
+                  required
+                  value={formState.description}
+                  onChange={(e) => setFormState({ ...formState, description: e.target.value })}
+                  placeholder="Detailed product features and specifications..."
+                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 font-medium"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                disabled={actionLoading}
+                className="w-full py-3.5 px-6 rounded-xl font-black text-xs text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 transition-all flex justify-center items-center gap-2 mt-2"
+              >
+                {actionLoading ? (
+                  <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <span>{editingId ? '💾 Save & Update Stock' : '🚀 Publish Item to Catalog'}</span>
+                )}
+              </button>
+            </form>
           </div>
+
+          {/* Right Column: Live Inventory Ledger */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="bg-slate-800 p-5 rounded-3xl border border-slate-700/80 flex justify-between items-center">
+              <div>
+                <h3 className="text-base font-black text-white">Live Inventory Management</h3>
+                <p className="text-xs text-slate-400">Real-time stock synchronization across all sales channels</p>
+              </div>
+              <span className="bg-indigo-950 text-indigo-400 px-3 py-1.5 rounded-xl font-extrabold text-xs border border-indigo-800/60">
+                {products.length} Total SKUs
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="text-center py-20 text-slate-500 font-bold text-sm">Loading store catalog...</div>
+            ) : products.length === 0 ? (
+              <div className="text-center py-20 bg-slate-800/50 rounded-3xl border border-slate-800 text-slate-500 font-bold text-sm">
+                No items found in store catalog.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {products.map((p) => {
+                  const id = p.product_id || p.productId || p.id;
+                  const price = Number(p.price || 0).toFixed(2);
+                  const realStock = extractRealStock(p);
+                  const imageUrl = (p.images && p.images[0]) || p.image_url || p.image || p.attributes?.image_url;
+
+                  return (
+                    <div key={id} className="bg-slate-800 p-4 rounded-2xl border border-slate-700/80 flex items-center justify-between gap-4 hover:border-slate-600 transition-all">
+                      <div className="flex items-center gap-4 flex-1 min-w-0">
+                        <div className="h-14 w-14 rounded-xl bg-slate-900 flex-shrink-0 overflow-hidden flex items-center justify-center border border-slate-700">
+                          {imageUrl ? (
+                            <img src={imageUrl} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="text-[10px] font-black text-slate-600">NO IMG</span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-black uppercase text-indigo-400 tracking-wider block truncate">{p.category}</span>
+                          <h4 className="text-sm font-bold text-white truncate">{p.name}</h4>
+                          <span className="text-[11px] font-mono text-slate-400 block">SKU: {p.sku || id.slice(0,8)}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-right flex-shrink-0">
+                        <span className="text-base font-black text-white block">${price}</span>
+                        <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md inline-block mt-1 ${
+                          realStock > 10 ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/50' : 
+                          realStock > 0 ? 'bg-amber-950 text-amber-400 border border-amber-800/50' : 
+                          'bg-red-950 text-red-400 border border-red-800/50'
+                        }`}>
+                          {realStock > 0 ? `${realStock} in stock` : 'OUT OF STOCK'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                        <button
+                          onClick={() => handleEditClick(p)}
+                          className="bg-slate-700 hover:bg-amber-600 hover:text-white text-amber-400 px-3 py-2 rounded-xl text-xs font-bold transition-all border border-slate-600 flex items-center gap-1"
+                        >
+                          <span>✏️ Edit</span>
+                        </button>
+                        <button
+                          onClick={() => handleDelete(id, p.name)}
+                          className="bg-slate-900 hover:bg-red-600 text-red-400 hover:text-white p-2 rounded-xl text-xs font-bold transition-all border border-slate-700"
+                          title="Delete Item"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
         </div>
       </div>
     </div>
