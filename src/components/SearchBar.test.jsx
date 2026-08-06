@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import SearchBar from './SearchBar';
 
@@ -16,14 +16,25 @@ describe('SearchBar Component', () => {
     expect(input.value).toBe('laptop');
   });
 
-  it('triggers search callback when submitted', () => {
+  // 💡 UPDATED TEST: Now handles the 300ms debounce and the object payload
+  it('triggers search callback with debounce and correct payload', async () => {
     const handleSearch = vi.fn();
     render(<SearchBar onSearch={handleSearch} />);
     const input = screen.getByPlaceholderText(/search/i);
     
+    // User types 'phone'
     fireEvent.change(input, { target: { value: 'phone' } });
-    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
     
-    expect(handleSearch).toHaveBeenCalledWith('phone');
+    // Wait for the 300ms setTimeout inside the useEffect to finish
+    await waitFor(() => {
+      expect(handleSearch).toHaveBeenCalledWith({
+        query: 'phone',
+        category: 'ALL',
+        minPrice: '',
+        maxPrice: '',
+        inStock: false,
+        sortBy: ''
+      });
+    }, { timeout: 500 }); // Allow up to 500ms for the 300ms timer to clear
   });
 });
