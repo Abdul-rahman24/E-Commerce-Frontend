@@ -29,7 +29,7 @@ export const getUserId = async () => {
   
   let userId = localStorage.getItem('guest_user_id');
   if (!userId) {
-    userId = 'guest_' + Math.random().toString(36).substring(2, 15);
+    userId = `guest_${crypto.randomUUID().replace(/-/g, '').substring(0, 13)}`;
     localStorage.setItem('guest_user_id', userId);
   }
   return userId;
