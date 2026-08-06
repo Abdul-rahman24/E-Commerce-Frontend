@@ -115,6 +115,8 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
       if (onBuyNow) onBuyNow(); // Trigger parent to navigate to cart/checkout
     } catch (err) {
       setError(err.message || "Could not process Buy Now request.");
+    } finally {
+      // 💡 FIX: Ensure the loading spinner stops whether it succeeds or fails
       setIsBuyingNow(false);
     }
   };

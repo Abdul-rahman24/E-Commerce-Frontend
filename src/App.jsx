@@ -160,6 +160,8 @@ function App() {
         <main>
           {currentView === 'products' && (
             <ProductList 
+              isAuthenticated={!!user}
+              onRequireLogin={() => navigateTo('auth')}
               onAddToCartSuccess={loadCartData} 
               onProductClick={handleOpenProductDetail}
             />
@@ -167,6 +169,12 @@ function App() {
           {currentView === 'product-detail' && selectedProduct && (
             <ProductDetail 
               product={selectedProduct} 
+              isAuthenticated={!!user}
+              onRequireLogin={() => navigateTo('auth')}
+              onBuyNow={() => { 
+                loadCartData(); 
+                navigateTo('cart'); 
+              }}
               onBack={() => navigateTo('products')} 
               onAddToCartSuccess={loadCartData}
               onSelectProduct={handleOpenProductDetail}
