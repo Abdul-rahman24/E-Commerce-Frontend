@@ -20,15 +20,13 @@ describe('ProductList Component', () => {
   });
 
   it('fetches and displays products on mount', async () => {
-    // FIX: Use mockResolvedValue so it survives the SearchBar's 300ms re-trigger
-    apiService.fetchProducts.mockResolvedValue({ data: mockProducts });
+    apiService.fetchProducts.mockResolvedValueOnce({ data: mockProducts });
 
     render(<ProductList />);
 
     await waitFor(() => {
-      // FIX: Use getAllByText because products appear in the slider & grid
-      expect(screen.getAllByText('Mechanical Keyboard').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('Gaming Mouse').length).toBeGreaterThan(0);
+      expect(screen.getByText('Mechanical Keyboard')).toBeInTheDocument();
+      expect(screen.getByText('Gaming Mouse')).toBeInTheDocument();
     });
   });
 
@@ -39,9 +37,12 @@ describe('ProductList Component', () => {
     render(<ProductList onProductClick={handleProductClick} />);
 
     await waitFor(() => {
-      const productCards = screen.getAllByText('Mechanical Keyboard');
-      // Click the first instance found in the DOM
-      fireEvent.click(productCards[0]);
+      // FIX: Find and click the actual button that holds the onClick handler
+      const shopNowButtons = screen.getAllByText('Shop Now →');
+      
+      // Click the button for the first featured product (Mechanical Keyboard)
+      fireEvent.click(shopNowButtons[0]);
+      
       expect(handleProductClick).toHaveBeenCalledWith(mockProducts[0]);
     });
   });
