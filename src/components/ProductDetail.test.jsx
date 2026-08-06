@@ -44,13 +44,21 @@ describe('ProductDetail Component', () => {
     expect(screen.getByText('1')).toBeInTheDocument();
   });
 
-  it('triggers addToCart API call on button click', async () => {
+  it('triggers addToCart API call on button click when authenticated', async () => {
     const handleCartSuccess = vi.fn();
     apiService.addToCart.mockResolvedValueOnce({ success: true });
 
-    render(<ProductDetail product={mockProduct} onBack={() => {}} onAddToCartSuccess={handleCartSuccess} />);
+    render(
+      <ProductDetail 
+        product={mockProduct} 
+        onBack={() => {}} 
+        onAddToCartSuccess={handleCartSuccess} 
+        isAuthenticated={true} // 💡 Must pass true to bypass login guard
+      />
+    );
 
-    const addToCartBtn = screen.getByRole('button', { name: /Add 1 to Cart/i });
+    // 💡 Updated to match new UI button text
+    const addToCartBtn = screen.getByRole('button', { name: /Add to Cart/i });
     fireEvent.click(addToCartBtn);
 
     await waitFor(() => {
@@ -59,11 +67,35 @@ describe('ProductDetail Component', () => {
     });
   });
 
+  it('blocks addToCart and triggers login prompt when unauthenticated', async () => {
+    const handleRequireLogin = vi.fn();
+
+    render(
+      <ProductDetail 
+        product={mockProduct} 
+        onBack={() => {}} 
+        onRequireLogin={handleRequireLogin}
+        isAuthenticated={false} // 💡 Simulating guest user
+      />
+    );
+
+    const addToCartBtn = screen.getByRole('button', { name: /Add to Cart/i });
+    fireEvent.click(addToCartBtn);
+
+    await waitFor(() => {
+      // 💡 Verify API was NOT called, but login prompt WAS triggered
+      expect(apiService.addToCart).not.toHaveBeenCalled();
+      expect(handleRequireLogin).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('triggers onBack callback when back button is clicked', () => {
     const handleBack = vi.fn();
     render(<ProductDetail product={mockProduct} onBack={handleBack} />);
 
-    fireEvent.click(screen.getByText('Back to Catalog'));
+    // 💡 Updated text matcher to handle the arrow span inside the button
+    const backBtn = screen.getByRole('button', { name: /Back to Catalog/i });
+    fireEvent.click(backBtn);
     expect(handleBack).toHaveBeenCalledTimes(1);
   });
 });
