@@ -37,7 +37,8 @@ describe('ShoppingCart Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Mechanical Keyboard')).toBeInTheDocument();
-      expect(screen.getByText('$179.98')).toBeInTheDocument();
+      // FIX: Use getAllByText because $179.98 appears twice (line item & total)
+      expect(screen.getAllByText('$179.98').length).toBeGreaterThan(0);
     });
   });
 

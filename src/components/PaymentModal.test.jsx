@@ -28,7 +28,8 @@ describe('PaymentModal Component', () => {
     );
 
     expect(screen.getByText('IDP Secure Gateway')).toBeInTheDocument();
-    expect(screen.getByText('$250.00')).toBeInTheDocument();
+    // FIX: $250.00 appears in the header and the line items
+    expect(screen.getAllByText('$250.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Chennai, India')).toBeInTheDocument();
   });
 

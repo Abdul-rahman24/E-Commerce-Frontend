@@ -41,7 +41,8 @@ describe('MyOrders Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Your Deliveries')).toBeInTheDocument();
-      expect(screen.getByText('$150.00')).toBeInTheDocument();
+      // FIX: $150.00 appears as total and item price
+      expect(screen.getAllByText('$150.00').length).toBeGreaterThan(0);
       expect(screen.getByText('Wireless Headphones')).toBeInTheDocument();
     });
   });

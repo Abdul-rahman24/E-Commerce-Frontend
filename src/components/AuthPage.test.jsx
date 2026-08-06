@@ -31,10 +31,14 @@ describe('AuthPage Component', () => {
     const handleAuthSuccess = vi.fn();
     cognitoService.signInUser.mockResolvedValueOnce({ success: true });
 
-    render(<AuthPage onAuthSuccess={handleAuthSuccess} />);
+    // FIX: Extract container to use standard DOM query selectors
+    const { container } = render(<AuthPage onAuthSuccess={handleAuthSuccess} />);
 
-    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'user@test.com' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'Password123!' } });
+    const emailInput = container.querySelector('input[name="email"]');
+    const passwordInput = container.querySelector('input[name="password"]');
+
+    fireEvent.change(emailInput, { target: { value: 'user@test.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'Password123!' } });
     
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
