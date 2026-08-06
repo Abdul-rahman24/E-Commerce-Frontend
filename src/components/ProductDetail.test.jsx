@@ -19,7 +19,8 @@ describe('ProductDetail Component', () => {
   };
 
   beforeEach(() => {
-    vi.restoreAllMocks();
+    // FIX: clearAllMocks resets the call history (counts) to 0 before each test
+    vi.clearAllMocks(); 
     apiService.fetchProducts.mockResolvedValue({ data: [] });
   });
 
@@ -53,11 +54,10 @@ describe('ProductDetail Component', () => {
         product={mockProduct} 
         onBack={() => {}} 
         onAddToCartSuccess={handleCartSuccess} 
-        isAuthenticated={true} // 💡 Must pass true to bypass login guard
+        isAuthenticated={true}
       />
     );
 
-    // 💡 Updated to match new UI button text
     const addToCartBtn = screen.getByRole('button', { name: /Add to Cart/i });
     fireEvent.click(addToCartBtn);
 
@@ -75,7 +75,7 @@ describe('ProductDetail Component', () => {
         product={mockProduct} 
         onBack={() => {}} 
         onRequireLogin={handleRequireLogin}
-        isAuthenticated={false} // 💡 Simulating guest user
+        isAuthenticated={false} 
       />
     );
 
@@ -83,7 +83,7 @@ describe('ProductDetail Component', () => {
     fireEvent.click(addToCartBtn);
 
     await waitFor(() => {
-      // 💡 Verify API was NOT called, but login prompt WAS triggered
+      // Verify API was NOT called and the call count is strictly 0
       expect(apiService.addToCart).not.toHaveBeenCalled();
       expect(handleRequireLogin).toHaveBeenCalledTimes(1);
     });
@@ -93,7 +93,6 @@ describe('ProductDetail Component', () => {
     const handleBack = vi.fn();
     render(<ProductDetail product={mockProduct} onBack={handleBack} />);
 
-    // 💡 Updated text matcher to handle the arrow span inside the button
     const backBtn = screen.getByRole('button', { name: /Back to Catalog/i });
     fireEvent.click(backBtn);
     expect(handleBack).toHaveBeenCalledTimes(1);
