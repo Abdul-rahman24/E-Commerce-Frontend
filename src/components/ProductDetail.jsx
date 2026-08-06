@@ -2,15 +2,16 @@
 import React, { useState, useEffect } from 'react';
 import { addToCart, fetchProducts } from '../services/api';
 
-const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct }) => {
+// 💡 ADDED: isAuthenticated, onRequireLogin, and onBuyNow props
+const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, isAuthenticated, onRequireLogin, onBuyNow }) => {
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [isBuyingNow, setIsBuyingNow] = useState(false); // Track Buy Now loading state
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [suggestedProducts, setSuggestedProducts] = useState([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   
-  // 💡 NEW STATE: Flash Sale Countdown Timer
   const [timeLeft, setTimeLeft] = useState({ hours: 14, minutes: 23, seconds: 59 });
 
   const extractRealStock = (p) => {
@@ -39,7 +40,6 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
     }
   }, [product]);
 
-  // Flash Sale Timer Logic
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeLeft(prev => {
@@ -57,7 +57,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
   const id = product.product_id || product.productId || product.id;
   const priceNum = Number(product.price || 0);
   const price = priceNum.toFixed(2);
-  const fakeMrp = (priceNum * 1.2).toFixed(2); // 20% markup for aesthetics
+  const fakeMrp = (priceNum * 1.2).toFixed(2); 
   
   const stock = extractRealStock(product);
   const mainImageUrl = (product.images && product.images[0]) || product.image_url || product.image || product.attributes?.image_url;
@@ -77,7 +77,13 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
     if (newQty >= 1 && newQty <= (stock || 100)) setQuantity(newQty);
   };
 
+  // 💡 LOGIC UPDATE: Guarded Add to Cart
   const handleAdd = async () => {
+    if (!isAuthenticated) {
+      if (onRequireLogin) onRequireLogin();
+      return;
+    }
+
     setLoading(true);
     setError('');
     setSuccessMsg('');
@@ -90,6 +96,26 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
       setError(err.message || "Could not add item to cart.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 💡 NEW LOGIC: Guarded Buy Now (Adds to cart, then redirects)
+  const handleBuyNow = async () => {
+    if (!isAuthenticated) {
+      if (onRequireLogin) onRequireLogin();
+      return;
+    }
+
+    setIsBuyingNow(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await addToCart(id, quantity);
+      if (res && res.error) throw new Error(res.error);
+      if (onBuyNow) onBuyNow(); // Trigger parent to navigate to cart/checkout
+    } catch (err) {
+      setError(err.message || "Could not process Buy Now request.");
+      setIsBuyingNow(false);
     }
   };
 
@@ -108,7 +134,6 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
           
           {/* Left Column: Interactive Image Gallery */}
           <div className="lg:col-span-6 bg-slate-100 flex flex-col relative group border-r border-slate-200">
-            {/* Flash Sale Badge */}
             <div className="absolute top-6 left-6 z-10 bg-red-500 text-white text-xs font-black px-3 py-1.5 rounded shadow-lg flex items-center gap-2">
               <span className="animate-pulse">⚡</span> FLASH SALE ENDS IN {String(timeLeft.hours).padStart(2, '0')}:{String(timeLeft.minutes).padStart(2, '0')}:{String(timeLeft.seconds).padStart(2, '0')}
             </div>
@@ -162,14 +187,12 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
                 {product.name}
               </h1>
               
-              {/* Pricing Block */}
               <div className="flex items-end gap-3 mb-6">
                 <span className="text-4xl font-black text-slate-900">${price}</span>
                 <span className="text-lg font-bold text-slate-400 line-through mb-1">${fakeMrp}</span>
                 <span className="text-sm font-black text-red-500 mb-1.5">(20% OFF)</span>
               </div>
 
-              {/* 💡 NEW UI: FOMO Stock Progress Bar */}
               {stock > 0 && stock <= 15 ? (
                 <div className="mb-6">
                   <div className="flex justify-between text-[11px] font-bold text-red-600 mb-1.5">
@@ -190,7 +213,6 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
                 </div>
               )}
 
-              {/* Offers Section */}
               <div className="p-5 bg-gradient-to-br from-amber-50 to-orange-50/30 border border-amber-200/60 rounded-2xl mb-6">
                 <h4 className="text-[10px] font-extrabold text-amber-800 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                   <span className="text-amber-500">🏷️</span> Available Offers
@@ -207,7 +229,6 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
                 </ul>
               </div>
 
-              {/* Trust Badges */}
               <div className="flex items-center justify-between py-4 border-t border-b border-slate-100 mb-6">
                 <div className="flex flex-col items-center gap-1 text-center">
                   <span className="text-xl">🛡️</span>
@@ -247,24 +268,46 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct })
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAdd}
-                disabled={loading || stock <= 0}
-                className={`w-full py-4 px-6 rounded-2xl font-black text-sm text-white shadow-xl transition-all duration-300 flex items-center justify-center gap-3 ${
-                  stock > 0 
-                  ? 'bg-slate-900 hover:bg-indigo-600 hover:shadow-indigo-500/25 active:scale-[0.98]' 
-                  : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                }`}
-              >
-                {loading ? (
-                  <><div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Adding to Cart...</span></>
-                ) : stock > 0 ? (
-                  <><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg><span>Add {quantity} to Cart — ${(price * quantity).toFixed(2)}</span></>
-                ) : (
-                  <span>Sold Out</span>
-                )}
-              </button>
+              {/* 💡 UI UPDATE: Side-by-side Add to Cart and Buy Now buttons */}
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleAdd}
+                  disabled={loading || isBuyingNow || stock <= 0}
+                  className={`flex-1 py-4 px-6 rounded-2xl font-black text-sm transition-all duration-300 flex items-center justify-center gap-3 ${
+                    stock > 0 
+                    ? 'bg-slate-100 text-slate-900 hover:bg-slate-200 border border-slate-300 active:scale-[0.98]' 
+                    : 'bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed'
+                  }`}
+                >
+                  {loading ? (
+                    <><div className="h-5 w-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></div><span>Adding...</span></>
+                  ) : stock > 0 ? (
+                    <><span>Add to Cart</span></>
+                  ) : (
+                    <span>Sold Out</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  disabled={loading || isBuyingNow || stock <= 0}
+                  className={`flex-1 py-4 px-6 rounded-2xl font-black text-sm text-white shadow-xl transition-all duration-300 flex items-center justify-center gap-3 ${
+                    stock > 0 
+                    ? 'bg-amber-500 hover:bg-amber-600 hover:shadow-amber-500/25 active:scale-[0.98]' 
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  }`}
+                >
+                  {isBuyingNow ? (
+                    <><div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Processing...</span></>
+                  ) : stock > 0 ? (
+                    <><span>Buy Now — ${(price * quantity).toFixed(2)}</span></>
+                  ) : (
+                    <span>Unavailable</span>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>

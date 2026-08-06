@@ -3,7 +3,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { fetchProducts, addToCart, searchCatalog } from '../services/api';
 import SearchBar from './SearchBar';
 
-const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
+// 💡 ADDED: isAuthenticated and onRequireLogin props
+const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onProductClick }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addingId, setAddingId] = useState(null);
@@ -38,7 +39,7 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
     if (featuredProducts.length === 0) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % featuredProducts.length);
-    }, 5000); // Changes every 5 seconds
+    }, 5000); 
     return () => clearInterval(timer);
   }, [featuredProducts.length]);
 
@@ -79,6 +80,13 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
 
   const handleAddToCart = async (e, productId) => {
     e.stopPropagation();
+    
+    // 💡 NEW LOGIC: Block cart addition if not logged in
+    if (!isAuthenticated) {
+      if (onRequireLogin) onRequireLogin();
+      return;
+    }
+
     setAddingId(productId);
     setError('');
     try {
@@ -105,7 +113,6 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
         <span className="text-slate-300">UP TO 20% OFF + FREE SAME-DAY DELIVERY IN CHENNAI</span>
       </div>
 
-      {/* 💡 NEW: Full Width Auto-Playing Slider for Trending Products */}
       {!loading && featuredProducts.length > 0 && (
         <div className="relative w-full h-[60vh] min-h-[450px] bg-slate-900 overflow-hidden group">
           {featuredProducts.map((fp, idx) => {
@@ -116,11 +123,9 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
                 key={fp.product_id || idx} 
                 className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
               >
-                {/* Background Image with Blur/Dark Overlay */}
                 <div className="absolute inset-0 bg-black/60 z-10"></div>
                 {img && <img src={img} alt="Background" className="absolute inset-0 w-full h-full object-cover blur-xl opacity-50 scale-110" />}
                 
-                {/* Content Container */}
                 <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col md:flex-row items-center justify-between gap-8 py-12">
                   <div className="flex-1 text-left md:pr-12">
                     <span className="inline-block px-3 py-1 bg-amber-500 text-slate-900 text-[10px] font-black tracking-widest uppercase rounded-full mb-4 shadow-lg shadow-amber-500/20">
@@ -150,7 +155,6 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
                     </div>
                   </div>
                   
-                  {/* Hero Image */}
                   <div className="flex-1 h-full flex items-center justify-center p-8 hidden md:flex">
                     {img && (
                       <img 
@@ -165,7 +169,6 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
             );
           })}
           
-          {/* Slider Indicators */}
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex gap-2">
             {featuredProducts.map((_, idx) => (
               <button 
@@ -196,7 +199,7 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
           {dynamicCategories.map(cat => (
             <button
               key={cat}
-              onClick={() => setActiveTab(cat)}
+              onClick={() => setActiveCategory(cat)}
               className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 ${
                 activeCategory === cat 
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' 
@@ -236,7 +239,6 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
               const id = product.product_id || product.productId || product.id;
               const priceNum = Number(product.price || 0);
               const formattedPrice = priceNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              // 💡 Fake MRP generation for UI aesthetics
               const fakeMrp = (priceNum * 1.2).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
               
               const stock = extractRealStock(product);
@@ -248,7 +250,6 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
                   onClick={() => onProductClick && onProductClick(product)}
                   className="bg-white rounded-3xl border border-slate-200 hover:border-indigo-400 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col group cursor-pointer relative overflow-hidden"
                 >
-                  {/* Stylish Discount Badge */}
                   <div className="absolute top-4 right-4 z-10 bg-red-500 text-white text-[10px] font-black px-2 py-1 rounded shadow-sm">
                     20% OFF
                   </div>
@@ -277,14 +278,14 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
                         {product.name}
                       </h3>
                       
-                      {/* Fake Review Stars */}
                       <div className="flex items-center gap-1 mt-2">
                         <div className="flex text-amber-400 text-[10px]">★★★★<span className="text-slate-300">★</span></div>
                         <span className="text-[10px] text-slate-400 font-medium">(42)</span>
                       </div>
                     </div>
                     
-                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    {/* 💡 UI UPDATE: Adjusted layout to accommodate the wider button */}
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-end justify-between gap-3">
                       <div>
                         <span className="text-xs text-slate-400 line-through block font-medium leading-none mb-1">${fakeMrp}</span>
                         <span className="text-lg font-black text-slate-900 block tracking-tight leading-none">${formattedPrice}</span>
@@ -293,17 +294,16 @@ const ProductList = ({ onAddToCartSuccess, onProductClick }) => {
                       <button
                         onClick={(e) => handleAddToCart(e, id)}
                         disabled={addingId === id || stock <= 0}
-                        className={`h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 shadow-sm ${
+                        className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center transition-all duration-200 shadow-sm ${
                            stock > 0 
-                           ? 'bg-slate-900 text-white hover:bg-indigo-600 hover:scale-110 hover:shadow-indigo-600/30 active:scale-95' 
+                           ? 'bg-slate-900 text-white hover:bg-indigo-600 hover:shadow-indigo-600/30 active:scale-95' 
                            : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
                         }`}
                       >
                         {addingId === id ? (
-                          <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                        ) : (
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
-                        )}
+                          <div className="h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                        ) : null}
+                        {addingId === id ? 'Adding...' : 'Add to Cart'}
                       </button>
                     </div>
                   </div>
