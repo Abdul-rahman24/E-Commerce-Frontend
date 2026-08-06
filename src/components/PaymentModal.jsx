@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { processPayment } from '../services/api';
 
-const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
+const PaymentModal = ({ order, cartItems, estDelivery, address, onClose, onPaymentSuccess }) => {
   const [method, setMethod] = useState('CREDIT_CARD');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -16,7 +16,6 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
     setLoading(true);
 
     try {
-      // Simulate real processing latency for a more professional UX
       await new Promise(resolve => setTimeout(resolve, 1500));
       const result = await processPayment(orderId, totalAmount, method);
       if (result && result.error) throw new Error(result.error);
@@ -31,7 +30,6 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
   return (
     <div className="fixed inset-0 z-50 bg-gray-50 overflow-y-auto flex flex-col justify-between font-sans">
       
-      {/* Top Banner */}
       <header className="bg-white border-b border-gray-200 px-6 py-4 shadow-sm sticky top-0 z-10 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="bg-green-600 text-white p-2 rounded-xl font-black text-lg leading-none shadow-md shadow-green-500/20">🔒</span>
@@ -50,32 +48,41 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
         </button>
       </header>
 
-      {/* Main Checkout Area */}
       <main className="max-w-4xl mx-auto w-full px-4 py-8 flex-grow flex items-center justify-center">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 w-full bg-white rounded-3xl shadow-xl border border-gray-200/80 overflow-hidden">
           
-          {/* Left Column: Order Summary */}
+          {/* Left Column: Extensive Order Summary */}
           <div className="md:col-span-5 bg-slate-900 text-white p-8 flex flex-col justify-between relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-            <div>
+            
+            <div className="relative z-10">
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-400 bg-indigo-950/80 px-3 py-1 rounded-full border border-indigo-800">
-                Order Summary
+                Order Review
               </span>
               <h3 className="text-3xl font-black mt-4 tracking-tight">${Number(totalAmount).toFixed(2)}</h3>
               <p className="text-xs text-slate-400 mt-1 font-mono">Ref: {orderId}</p>
 
-              <div className="mt-8 space-y-3 border-t border-slate-800 pt-6 text-xs">
-                <div className="flex justify-between text-slate-300 font-medium">
-                  <span>Subtotal</span>
-                  <span>${Number(totalAmount).toFixed(2)}</span>
+              {/* 💡 NEW: List of products in Payment view */}
+              {cartItems && cartItems.length > 0 && (
+                 <div className="mt-6 max-h-32 overflow-y-auto scrollbar-thin pr-2 space-y-3 border-t border-b border-slate-800 py-4">
+                   {cartItems.map(item => (
+                     <div key={item.product_id} className="flex justify-between text-xs">
+                       <span className="text-slate-200 truncate pr-2">{item.quantity}x {item.name}</span>
+                       <span className="font-bold text-white">${(item.price * item.quantity).toFixed(2)}</span>
+                     </div>
+                   ))}
+                 </div>
+              )}
+
+              {/* 💡 NEW: Delivery and Address Details */}
+              <div className="mt-6 space-y-4 text-xs">
+                <div>
+                  <h4 className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 font-bold">Delivery Address</h4>
+                  <p className="text-slate-300 font-medium leading-relaxed bg-slate-800/50 p-2 rounded-lg border border-slate-700/50">{address}</p>
                 </div>
-                <div className="flex justify-between text-slate-300 font-medium">
-                  <span>Estimated Tax</span>
-                  <span className="text-green-400 font-bold">INCLUDED</span>
-                </div>
-                <div className="flex justify-between text-slate-300 font-medium">
-                  <span>Shipping & Handling</span>
-                  <span className="text-green-400 font-bold">FREE</span>
+                <div>
+                  <h4 className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 font-bold">Estimated Arrival</h4>
+                  <p className="text-indigo-300 font-bold bg-indigo-950/30 p-2 rounded-lg border border-indigo-500/20">🚚 {estDelivery}</p>
                 </div>
               </div>
             </div>
@@ -88,7 +95,6 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
             </div>
           </div>
 
-          {/* Right Column: Payment Form */}
           <div className="md:col-span-7 p-8">
             <h3 className="text-lg font-black text-gray-900 mb-6 tracking-tight">Select Payment Method</h3>
 
@@ -99,8 +105,6 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
             )}
 
             <form onSubmit={handlePayNow} className="space-y-6">
-              
-              {/* Tabs */}
               <div className="grid grid-cols-3 gap-3">
                 {[
                   { id: 'CREDIT_CARD', label: '💳 Credit / Debit', sub: 'Instant processing' },
@@ -123,45 +127,28 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
                 ))}
               </div>
 
-              {/* Mock Credit Card Form */}
               {method === 'CREDIT_CARD' && (
                 <div className="space-y-4 bg-gray-50 p-5 rounded-2xl border border-gray-200/80 animate-fadeIn">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1.5">Card Number</label>
                     <div className="relative">
-                      <input
-                        type="text"
-                        disabled
-                        value="4532 •••• •••• 8890"
-                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed"
-                      />
+                      <input type="text" disabled value="4532 •••• •••• 8890" className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed" />
                       <span className="absolute right-3 top-3.5 text-xs font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded">TEST CARD</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">Expiration Date</label>
-                      <input
-                        type="text"
-                        disabled
-                        value="12 / 28"
-                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed"
-                      />
+                      <input type="text" disabled value="12 / 28" className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed" />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1.5">Security Code (CVV)</label>
-                      <input
-                        type="password"
-                        disabled
-                        value="123"
-                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed"
-                      />
+                      <input type="password" disabled value="123" className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 font-mono font-bold shadow-sm cursor-not-allowed" />
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Mock UPI QR View */}
               {method === 'UPI_PAY' && (
                 <div className="text-center py-6 bg-gray-50 rounded-2xl border border-gray-200/80 animate-fadeIn">
                   <div className="w-36 h-36 bg-white mx-auto rounded-2xl flex items-center justify-center border-2 border-dashed border-gray-300 text-gray-400 text-xs font-mono shadow-inner">
@@ -172,7 +159,6 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
                 </div>
               )}
 
-              {/* NetBanking View */}
               {method === 'NET_BANKING' && (
                 <div className="p-6 bg-gray-50 rounded-2xl border border-gray-200/80 text-center animate-fadeIn">
                   <span className="text-2xl block mb-2">🏦</span>
@@ -200,8 +186,7 @@ const PaymentModal = ({ order, onClose, onPaymentSuccess }) => {
 
         </div>
       </main>
-
-      {/* Footer */}
+      
       <footer className="py-6 text-center text-xs font-semibold text-gray-400 border-t border-gray-200 bg-white">
         <span>© 2026 IDP Payments Inc. PCI-DSS Level 1 Certified Infrastructure.</span>
       </footer>
