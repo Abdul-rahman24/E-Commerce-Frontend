@@ -2,10 +2,11 @@
 import React, { useState, useEffect } from 'react';
 import { addToCart, fetchProducts } from '../services/api';
 
+// 💡 ADDED: isAuthenticated, onRequireLogin, and onBuyNow props
 const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, isAuthenticated, onRequireLogin, onBuyNow }) => {
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [isBuyingNow, setIsBuyingNow] = useState(false);
+  const [isBuyingNow, setIsBuyingNow] = useState(false); // Track Buy Now loading state
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [suggestedProducts, setSuggestedProducts] = useState([]);
@@ -76,6 +77,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
     if (newQty >= 1 && newQty <= (stock || 100)) setQuantity(newQty);
   };
 
+  // 💡 LOGIC UPDATE: Guarded Add to Cart
   const handleAdd = async () => {
     if (!isAuthenticated) {
       if (onRequireLogin) onRequireLogin();
@@ -97,6 +99,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
     }
   };
 
+  // 💡 NEW LOGIC: Guarded Buy Now (Adds to cart, then redirects)
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       if (onRequireLogin) onRequireLogin();
@@ -109,10 +112,11 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
     try {
       const res = await addToCart(id, quantity);
       if (res && res.error) throw new Error(res.error);
-      if (onBuyNow) onBuyNow();
+      if (onBuyNow) onBuyNow(); // Trigger parent to navigate to cart/checkout
     } catch (err) {
       setError(err.message || "Could not process Buy Now request.");
     } finally {
+      // 💡 FIX: Ensure the loading spinner stops whether it succeeds or fails
       setIsBuyingNow(false);
     }
   };
@@ -130,6 +134,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
 
         <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12 mb-16">
           
+          {/* Left Column: Interactive Image Gallery */}
           <div className="lg:col-span-6 bg-slate-100 flex flex-col relative group border-r border-slate-200">
             <div className="absolute top-6 left-6 z-10 bg-red-500 text-white text-xs font-black px-3 py-1.5 rounded shadow-lg flex items-center gap-2">
               <span className="animate-pulse">⚡</span> FLASH SALE ENDS IN {String(timeLeft.hours).padStart(2, '0')}:{String(timeLeft.minutes).padStart(2, '0')}:{String(timeLeft.seconds).padStart(2, '0')}
@@ -168,6 +173,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
             </div>
           </div>
 
+          {/* Right Column: Product Details & Cart Actions */}
           <div className="lg:col-span-6 p-8 lg:p-12 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -184,8 +190,8 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
               </h1>
               
               <div className="flex items-end gap-3 mb-6">
-                <span className="text-4xl font-black text-slate-900">₹{price}</span>
-                <span className="text-lg font-bold text-slate-400 line-through mb-1">₹{fakeMrp}</span>
+                <span className="text-4xl font-black text-slate-900">${price}</span>
+                <span className="text-lg font-bold text-slate-400 line-through mb-1">${fakeMrp}</span>
                 <span className="text-sm font-black text-red-500 mb-1.5">(20% OFF)</span>
               </div>
 
@@ -264,6 +270,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
                 </div>
               </div>
 
+              {/* 💡 UI UPDATE: Side-by-side Add to Cart and Buy Now buttons */}
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <button
                   type="button"
@@ -297,7 +304,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
                   {isBuyingNow ? (
                     <><div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div><span>Processing...</span></>
                   ) : stock > 0 ? (
-                    <><span>Buy Now — ₹{(price * quantity).toFixed(2)}</span></>
+                    <><span>Buy Now — ${(price * quantity).toFixed(2)}</span></>
                   ) : (
                     <span>Unavailable</span>
                   )}
@@ -307,6 +314,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
           </div>
         </div>
 
+        {/* Recommended Products Grid */}
         {suggestedProducts.length > 0 && (
           <div className="border-t border-slate-200 pt-12 pb-8">
             <div className="mb-8">
@@ -328,7 +336,7 @@ const ProductDetail = ({ product, onBack, onAddToCartSuccess, onSelectProduct, i
                     <span className="text-[9px] font-black uppercase tracking-widest text-indigo-500 mb-1">{item.category || 'Tech'}</span>
                     <h4 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-indigo-600 transition-colors">{item.name}</h4>
                     <div className="mt-2 flex items-center justify-between">
-                       <span className="text-base font-black text-slate-900">₹{recPrice}</span>
+                       <span className="text-base font-black text-slate-900">${recPrice}</span>
                        <span className="text-slate-300 group-hover:text-indigo-600 transition-colors">→</span>
                     </div>
                   </div>

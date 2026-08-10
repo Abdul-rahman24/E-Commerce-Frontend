@@ -51,6 +51,7 @@ const PaymentModal = ({ order, cartItems, estDelivery, address, onClose, onPayme
       <main className="max-w-4xl mx-auto w-full px-4 py-8 flex-grow flex items-center justify-center">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 w-full bg-white rounded-3xl shadow-xl border border-gray-200/80 overflow-hidden">
           
+          {/* Left Column: Extensive Order Summary */}
           <div className="md:col-span-5 bg-slate-900 text-white p-8 flex flex-col justify-between relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
             
@@ -58,20 +59,22 @@ const PaymentModal = ({ order, cartItems, estDelivery, address, onClose, onPayme
               <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-400 bg-indigo-950/80 px-3 py-1 rounded-full border border-indigo-800">
                 Order Review
               </span>
-              <h3 className="text-3xl font-black mt-4 tracking-tight">₹{Number(totalAmount).toFixed(2)}</h3>
+              <h3 className="text-3xl font-black mt-4 tracking-tight">${Number(totalAmount).toFixed(2)}</h3>
               <p className="text-xs text-slate-400 mt-1 font-mono">Ref: {orderId}</p>
 
+              {/* 💡 NEW: List of products in Payment view */}
               {cartItems && cartItems.length > 0 && (
                  <div className="mt-6 max-h-32 overflow-y-auto scrollbar-thin pr-2 space-y-3 border-t border-b border-slate-800 py-4">
                    {cartItems.map(item => (
                      <div key={item.product_id} className="flex justify-between text-xs">
                        <span className="text-slate-200 truncate pr-2">{item.quantity}x {item.name}</span>
-                       <span className="font-bold text-white">₹{(item.price * item.quantity).toFixed(2)}</span>
+                       <span className="font-bold text-white">${(item.price * item.quantity).toFixed(2)}</span>
                      </div>
                    ))}
                  </div>
               )}
 
+              {/* 💡 NEW: Delivery and Address Details */}
               <div className="mt-6 space-y-4 text-xs">
                 <div>
                   <h4 className="text-[10px] uppercase tracking-wider text-slate-500 mb-1 font-bold">Delivery Address</h4>
@@ -175,7 +178,7 @@ const PaymentModal = ({ order, cartItems, estDelivery, address, onClose, onPayme
                     <span>Processing Transaction...</span>
                   </>
                 ) : (
-                  <span>Authorize Payment (₹{Number(totalAmount).toFixed(2)}) →</span>
+                  <span>Authorize Payment (${Number(totalAmount).toFixed(2)}) →</span>
                 )}
               </button>
             </form>

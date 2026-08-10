@@ -11,6 +11,7 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
   const [error, setError] = useState('');
   const [pendingOrder, setPendingOrder] = useState(null);
   
+  // 💡 NEW STATE: Address selection
   const [addressType, setAddressType] = useState('ACCOUNT');
   const [customAddress, setCustomAddress] = useState('');
 
@@ -88,6 +89,7 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
     );
   }
   
+  // Calculate est delivery
   const deliveryDateObj = new Date(Date.now() + (3 * 24 * 60 * 60 * 1000));
   const estimatedDelivery = deliveryDateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const finalAddress = addressType === 'ACCOUNT' ? 'Default Account Address (Chennai)' : customAddress;
@@ -135,14 +137,14 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
                     </div>
                     <div>
                       <h4 className="text-base font-semibold text-gray-900">{item.name}</h4>
-                      <p className="text-sm text-gray-500">Price: ₹{Number(item.price).toFixed(2)}</p>
+                      <p className="text-sm text-gray-500">Price: ${Number(item.price).toFixed(2)}</p>
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800 mt-1">
                         Qty: {item.quantity}
                       </span>
                     </div>
                   </div>
                   <div className="flex items-center space-x-6">
-                    <span className="text-lg font-bold text-gray-900">₹{(item.price * item.quantity).toFixed(2)}</span>
+                    <span className="text-lg font-bold text-gray-900">${(item.price * item.quantity).toFixed(2)}</span>
                     <button onClick={() => handleRemove(item.product_id)} className="text-red-600 hover:text-red-800 font-medium text-sm transition-colors">
                       Remove
                     </button>
@@ -153,6 +155,7 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
           </div>
 
           <div className="mt-8 lg:mt-0 lg:col-span-4 flex flex-col gap-6">
+            {/* 💡 NEW UI: Address Selection Block */}
             <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-6">
               <h2 className="text-lg font-medium text-gray-900 border-b border-gray-200 pb-4 mb-4">Shipping Address</h2>
               <div className="space-y-3">
@@ -186,7 +189,7 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
               <div className="mt-4 space-y-4">
                 <div className="flex items-center justify-between text-sm text-gray-600">
                   <span>Subtotal</span>
-                  <span className="font-semibold text-gray-900">₹{calculateTotal().toFixed(2)}</span>
+                  <span className="font-semibold text-gray-900">${calculateTotal().toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm text-gray-600">
                   <span>Shipping</span>
@@ -198,7 +201,7 @@ const ShoppingCart = ({ onBackToShopping, onCartUpdated, onCheckoutSuccess }) =>
                 </div>
                 <div className="border-t border-gray-200 pt-4 flex items-center justify-between">
                   <span className="text-base font-bold text-gray-900">Order Total</span>
-                  <span className="text-xl font-extrabold text-indigo-600">₹{calculateTotal().toFixed(2)}</span>
+                  <span className="text-xl font-extrabold text-indigo-600">${calculateTotal().toFixed(2)}</span>
                 </div>
               </div>
               <div className="mt-6">

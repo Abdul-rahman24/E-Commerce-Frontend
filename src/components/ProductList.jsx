@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { fetchProducts, addToCart, searchCatalog } from '../services/api';
 import SearchBar from './SearchBar';
 
+// 💡 ADDED: isAuthenticated and onRequireLogin props
 const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onProductClick }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -10,6 +11,7 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
   const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState('ALL');
   
+  // Slider State
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const loadInitialProducts = async () => {
@@ -32,6 +34,7 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
 
   const featuredProducts = useMemo(() => products.slice(0, 3), [products]);
 
+  // Auto-play slider logic
   useEffect(() => {
     if (featuredProducts.length === 0) return;
     const timer = setInterval(() => {
@@ -78,6 +81,7 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
   const handleAddToCart = async (e, productId) => {
     e.stopPropagation();
     
+    // 💡 NEW LOGIC: Block cart addition if not logged in
     if (!isAuthenticated) {
       if (onRequireLogin) onRequireLogin();
       return;
@@ -142,10 +146,10 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
                       </button>
                       <div className="text-white">
                         <span className="text-sm font-medium text-slate-400 line-through mr-2">
-                          ₹{(Number(fp.price) * 1.2).toFixed(2)}
+                          ${(Number(fp.price) * 1.2).toFixed(2)}
                         </span>
                         <span className="text-2xl font-black text-amber-400">
-                          ₹{Number(fp.price).toFixed(2)}
+                          ${Number(fp.price).toFixed(2)}
                         </span>
                       </div>
                     </div>
@@ -234,8 +238,8 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
             {displayedProducts.map((product) => {
               const id = product.product_id || product.productId || product.id;
               const priceNum = Number(product.price || 0);
-              const formattedPrice = priceNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              const fakeMrp = (priceNum * 1.2).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const formattedPrice = priceNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const fakeMrp = (priceNum * 1.2).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
               
               const stock = extractRealStock(product);
               const imageUrl = (product.images && product.images[0]) || product.image_url || product.image || product.attributes?.image_url;
@@ -280,10 +284,11 @@ const ProductList = ({ isAuthenticated, onRequireLogin, onAddToCartSuccess, onPr
                       </div>
                     </div>
                     
+                    {/* 💡 UI UPDATE: Adjusted layout to accommodate the wider button */}
                     <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-end justify-between gap-3">
                       <div>
-                        <span className="text-xs text-slate-400 line-through block font-medium leading-none mb-1">₹{fakeMrp}</span>
-                        <span className="text-lg font-black text-slate-900 block tracking-tight leading-none">₹{formattedPrice}</span>
+                        <span className="text-xs text-slate-400 line-through block font-medium leading-none mb-1">${fakeMrp}</span>
+                        <span className="text-lg font-black text-slate-900 block tracking-tight leading-none">${formattedPrice}</span>
                       </div>
                       
                       <button
