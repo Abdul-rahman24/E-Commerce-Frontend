@@ -38,6 +38,17 @@ jobs:
           args: >
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
 
+      # --- SNYK SECURITY SCAN STEPS START HERE ---
+      - name: Install Snyk CLI
+        uses: snyk/actions/setup@master
+
+      - name: Snyk Security Scan & Monitor
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          snyk test --severity-threshold=high
+          snyk monitor
+
   continuous-deployment:
     name: Deploy to S3 & CloudFront
     runs-on: ubuntu-latest
