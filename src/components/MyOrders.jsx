@@ -36,7 +36,7 @@ const MyOrders = ({ onBackToShopping }) => {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 font-sans">
       <style>
         {`
           @keyframes drive {
@@ -100,7 +100,7 @@ const MyOrders = ({ onBackToShopping }) => {
                     </div>
                     <div>
                       <span className="block font-medium text-gray-500 text-xs uppercase tracking-wider mb-1">Total</span>
-                      <span className="font-bold text-gray-900">${Number(totalAmount).toFixed(2)}</span>
+                      <span className="font-bold text-gray-900">₹{Number(totalAmount).toFixed(2)}</span>
                     </div>
                     <div>
                       <span className="block font-medium text-gray-500 text-xs uppercase tracking-wider mb-1">Est. Delivery</span>
@@ -127,7 +127,6 @@ const MyOrders = ({ onBackToShopping }) => {
                 <div className="p-6 divide-y divide-gray-100">
                   {items.length > 0 ? (
                     items.map((item, idx) => {
-                      // 💡 FIX: Exhaustive check for various ID formats from the microservices
                       const pId = item.product_id || item.productId || item.id || item.sku;
                       const imageUrl = productImages[pId];
                       
@@ -149,7 +148,7 @@ const MyOrders = ({ onBackToShopping }) => {
                             </div>
                           </div>
                           <div className="text-base font-bold text-gray-900">
-                            ${Number(item.price * (item.quantity || 1)).toFixed(2)}
+                            ₹{Number(item.price * (item.quantity || 1)).toFixed(2)}
                           </div>
                         </div>
                       )

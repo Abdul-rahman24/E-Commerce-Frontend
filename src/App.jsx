@@ -75,7 +75,7 @@ function App() {
               <div className="flex h-16 justify-between items-center">
                 <div className="flex-shrink-0 cursor-pointer flex items-center gap-2" onClick={() => navigateTo('products')}>
                   <span className="bg-indigo-600 text-white p-2 rounded-xl font-black text-xl leading-none shadow-md shadow-indigo-500/20">IDP</span>
-                  <h1 className="text-xl font-black tracking-tight text-gray-900">Storefront</h1>
+                  <h1 className="text-xl font-black tracking-tight text-gray-900">Mart</h1>
                 </div>
                 
                 <div className="flex items-center space-x-5">
@@ -196,7 +196,7 @@ function App() {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <span className="bg-indigo-600 text-white p-2 rounded-xl font-black text-xl leading-none">IDP</span>
-                <span className="text-lg font-black tracking-tight text-white">Retail Storefront</span>
+                <span className="text-lg font-black tracking-tight text-white">Mart</span>
               </div>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Modern online destination delivering premium lifestyle products, verified customer reviews, and fast, dependable order fulfillment.
